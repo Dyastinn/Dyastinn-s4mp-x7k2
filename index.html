@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fffbfc">
+<title>For you</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-top: #fffbfc;
+    --bg: #fdf0f4;
+    --paper: #fffafb;
+    --ink: #4b2c37;
+    --muted: #a6798a;
+    --rose: #c95d84;
+    --rose-dark: #a9456c;
+    --line: #efc6d3;
+    --env-inside: #c9728f;
+    --env-front: #e8a0b6;
+    --env-flap: #df8ea7;
+    --silver-edge: #8b8e98;
+    --nw: clamp(170px, 44vw, 230px);   /* necklace width */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(36px, 9vh, 90px) clamp(12px, 4vw, 40px) clamp(24px, 6vw, 56px);
+    background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 100%) fixed;
+    font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- necklace (modeled on the silver filigree pendant) ---------- */
+  #necklace {                      /* nakasabit: hung over the top edge of the letter */
+    position: absolute;
+    top: 0; left: 50%;
+    width: var(--nw);
+    height: auto;
+    overflow: visible;
+    z-index: 3;
+    opacity: 0;
+    transform: translate(-50%, -16px);
+    filter: drop-shadow(3px 6px 4px rgba(150, 60, 90, .25));
+    animation: hang .9s cubic-bezier(.3,.7,.3,1) .6s forwards;
+  }
+  @keyframes hang { to { opacity: 1; transform: translate(-50%, 0); } }
+  #chainLayer {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 10px;
+    overflow: visible;
+    z-index: 2;
+    opacity: 0;
+    transform: translateY(-16px);
+    filter: drop-shadow(2px 4px 3px rgba(150, 60, 90, .22));
+    animation: hang2 .9s cubic-bezier(.3,.7,.3,1) .6s forwards;
+  }
+  @keyframes hang2 { to { opacity: 1; transform: none; } }
+  .link     { fill: none; stroke: url(#silverLine); stroke-width: .75; }
+  #chainLayer .link { stroke: #9a9da6; stroke-width: .9; }
+  .metal    { fill: url(#silverFill); stroke: var(--silver-edge); stroke-width: .6; }
+  .rim      { fill: rgba(255,255,255,.55); stroke: url(#silverLine); stroke-width: 1.6; stroke-linejoin: round; }
+  .rim-in   { fill: none; stroke: #a7aab3; stroke-width: .5; }
+  .filigree { fill: none; stroke: #a3a6af; stroke-width: .36; stroke-linecap: round; }
+  .rosette  { fill: rgba(255,255,255,.7); stroke: #8f929c; stroke-width: .5; }
+  .bead     { fill: url(#beadFill); stroke: var(--silver-edge); stroke-width: .4; }
+  .pendant {
+    transform-box: view-box;
+    transform-origin: 150px 128px;
+    animation: sway 7s ease-in-out infinite alternate;
+  }
+  @keyframes sway { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+
+  /* ---------- lock: closed envelope ---------- */
+  #lock { width: 100%; max-width: 460px; text-align: center; transition: opacity .5s ease; }
+  #lock.gone { opacity: 0; }
+  .envelope {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.55;
+    perspective: 900px;
+    filter: drop-shadow(0 14px 22px rgba(150, 50, 90, .35));
+  }
+  .envelope > * { position: absolute; }
+  .env-inside { inset: 0; background: var(--env-inside); border-radius: 8px; }
+  .env-paper {
+    left: 7%; right: 7%; top: 8%; height: 84%;
+    background: var(--paper); border-radius: 4px;
+    transition: transform .9s cubic-bezier(.3,.7,.3,1) .55s;
+  }
+  .env-paper::after {                     /* faint lines so it reads as a letter */
+    content: ""; position: absolute; left: 14%; right: 14%; top: 18%; height: 34%;
+    background: repeating-linear-gradient(transparent 0 9px, #f1d6df 9px 10px);
+  }
+  .env-front { inset: 0; width: 100%; height: 100%; border-radius: 8px; overflow: hidden; }
+  .env-front polygon { fill: var(--env-front); }
+  .env-front line { stroke: #d98aa3; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .env-flap {
+    left: 0; right: 0; top: 0; height: 60%;
+    background: linear-gradient(180deg, var(--env-flap), #d67f9b);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    border-radius: 8px 8px 0 0;
+    transform-origin: top center;
+    backface-visibility: hidden;
+    transition: transform .7s cubic-bezier(.5,0,.3,1);
+    z-index: 2;
+  }
+  .env-seal {
+    left: 50%; top: 60%; width: 15%; aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #c2507a, #8c2f55);
+    box-shadow: 0 2px 4px rgba(120, 30, 60, .3), inset 0 0 0 3px rgba(255,255,255,.12);
+    display: grid; place-items: center;
+    z-index: 3;
+    transition: opacity .3s ease;
+  }
+  .env-seal svg { width: 62%; height: 62%; }
+  .open .env-seal  { opacity: 0; }
+  .open .env-flap  { transform: rotateX(180deg); }
+  .open .env-paper { transform: translateY(-42%); }
+
+  .caption { font-style: italic; color: var(--muted); font-size: 1.15rem; margin: 22px 0 14px; }
+  form { display: flex; flex-direction: column; align-items: center; gap: 14px; transition: opacity .3s ease; }
+  .open form, .open .caption { opacity: 0; pointer-events: none; }
+  input[type="date"] {
+    font: inherit; font-size: 1.15rem; color: var(--ink);
+    background: #fff5f8; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 14px; min-height: 48px; min-width: 210px; text-align: center;
+  }
+  input[type="date"]:focus { outline: 2px solid var(--rose); outline-offset: 2px; }
+  button {
+    font: inherit; font-size: 1.15rem; letter-spacing: .05em;
+    color: #fff; background: var(--rose); border: 0; border-radius: 999px;
+    padding: 10px 36px; min-height: 46px; cursor: pointer;
+  }
+  button:hover { background: var(--rose-dark); }
+  button:disabled { opacity: .6; cursor: default; }
+  #error { min-height: 1.4em; font-style: italic; color: var(--rose-dark); font-size: 1.05rem; }
+  .shake { animation: shake .4s ease; }
+  @keyframes shake {
+    20% { transform: translateX(-6px); } 40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
+  }
+
+  /* ---------- letter ---------- */
+  .card {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 600px;
+    background: var(--paper);
+    border: 1px solid #f6dbe3;
+    border-radius: 10px;
+    box-shadow: 0 18px 50px rgba(169, 69, 108, .18), 0 2px 6px rgba(169, 69, 108, .10);
+    padding: calc(var(--nw) * 1.08 + 22px) clamp(22px, 6vw, 52px) clamp(30px, 6vw, 52px);
+    font-size: clamp(1.2rem, 4.2vw, 1.35rem); line-height: 1.6;
+    animation: rise .8s ease both;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  .card p { margin-bottom: 1em; opacity: 0; animation: fadein 1s ease forwards; }
+  .card .signature { text-align: right; font-style: italic; font-size: 1.3em; color: var(--rose-dark); margin: 1.4em 0 0; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .card p, #necklace, #chainLayer { opacity: 1; }
+    #necklace { transform: translateX(-50%); }
+    #chainLayer { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<section id="lock">
+  <div class="envelope" id="envelope" aria-label="A sealed envelope">
+    <div class="env-inside"></div>
+    <div class="env-paper"></div>
+    <svg class="env-front" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points="0,0 50,54 100,0 100,100 0,100"/>
+      <line x1="0" y1="100" x2="44" y2="58"/><line x1="100" y1="100" x2="56" y2="58"/>
+    </svg>
+    <div class="env-flap"></div>
+    <div class="env-seal" aria-hidden="true">
+      <svg viewBox="-12 -12 24 24"><g fill="#fde8ef">
+        <ellipse cx="0" cy="-5.5" rx="3.6" ry="5"/><ellipse cx="0" cy="-5.5" rx="3.6" ry="5" transform="rotate(72)"/>
+        <ellipse cx="0" cy="-5.5" rx="3.6" ry="5" transform="rotate(144)"/><ellipse cx="0" cy="-5.5" rx="3.6" ry="5" transform="rotate(216)"/>
+        <ellipse cx="0" cy="-5.5" rx="3.6" ry="5" transform="rotate(288)"/></g>
+        <circle r="2" fill="#e6a2b9"/></svg>
+    </div>
+  </div>
+  <p class="caption">for you, when you remember the day</p>
+  <form id="unlock" autocomplete="off">
+    <input type="date" id="date" required aria-label="Pick the date">
+    <button type="submit" id="open">Open</button>
+    <p id="error" role="status" aria-live="polite"></p>
+  </form>
+</section>
+
+<main class="card" id="letter" hidden>
+<svg id="chainLayer" aria-hidden="true"></svg>
+<svg id="necklace" viewBox="60 26 180 196" aria-hidden="true">
+  <defs>
+    <linearGradient id="silverLine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9ccd3"/><stop offset=".5" stop-color="#7e818b"/><stop offset="1" stop-color="#b3b6be"/>
+    </linearGradient>
+    <linearGradient id="silverFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fbfbfc"/><stop offset=".55" stop-color="#c3c6cd"/><stop offset="1" stop-color="#9497a1"/>
+    </linearGradient>
+    <radialGradient id="beadFill" cx=".35" cy=".3" r=".75">
+      <stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c8cad1"/><stop offset="1" stop-color="#7f828c"/>
+    </radialGradient>
+  </defs>
+  <g class="pendant">
+    <!-- tapered bail and jump ring, as in the photo -->
+    <path class="metal" d="M144.5 124 h11 l-2 17.5 q-3.5 2 -7 0 z"/>
+    <circle class="link" cx="150" cy="146.4" r="4.4" style="stroke-width:1.7"/>
+    <g id="flower"></g>
+  </g>
+</svg>
+</main>
+
+<!-- Encrypted letter. Replace with the output of: node encrypt.mjs YYYY-MM-DD -->
+<script id="sealed" type="application/json">
+{
+  "v": 1,
+  "iter": 600000,
+  "salt": "TwZfFm0u0mDGBVbkbFfS1A==",
+  "iv": "vk8jhGkdH2OT+mYl",
+  "ct": "H+SR6hdHa93rWeCPLUGdxqn6Ds5AV37BP/54ZddtuAsraKG4YvdI6/ZltOsjx9B5L4kG+gOdHidapR1xsjYLVL0qwZ1mYl/eLG2ikVxPXuq1THKZEmOjdh5nfiHA7j1HnBf7/BViuyleuQeb/kE50lzx+OG7nG7LTsn8gBwTb+Q54YGCZWdOPJF5DrJ2KpFuWgR75bwkM//DnVm5i2biHyUFTj9F/PkKy2Z9/JFo+NF9K5VXwAPzgQDGG+a/3slU50H4eUq3Xez2QrzdyNIPRhE1/TRcpKVOZWOXMs33QLBV7oAt+/K8j7AWeVLVabA6e/HODnnbZdQCSJd0tyu6V5Bz"
+}
+</script>
+
+<script>
+(() => {
+  const SVG = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => {
+    const n = document.createElementNS(SVG, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    parent.appendChild(n);
+    return n;
+  };
+
+  // ---------- chain: drapes from the bail to the letter's top corners, then over the edge ----------
+  const card = document.getElementById("letter");
+  const necklaceSvg = document.getElementById("necklace");
+  const chainLayer = document.getElementById("chainLayer");
+  function drawChain() {
+    const W = card.clientWidth;
+    if (!W) return;
+    chainLayer.innerHTML = "";
+    const k = necklaceSvg.getBoundingClientRect().width / 180;   // pendant svg units -> px
+    const bx = W / 2, by = (124 - 26) * k + 1;                  // top of the bail
+    const linkStep = 4.2 * k, rx = 2.6 * k, ryA = 1.35 * k, ryB = 0.55 * k;
+    const linksInto = (parent, d) => {
+      const path = el("path", { d, fill: "none" }, parent);
+      const len = path.getTotalLength();
+      for (let i = 0, s = 0; s <= len; i++, s += linkStep) {
+        const p = path.getPointAtLength(s), q = path.getPointAtLength(Math.min(len, s + 0.5)), r = path.getPointAtLength(Math.max(0, s - 0.5));
+        const ang = Math.atan2(q.y - r.y, q.x - r.x) * 180 / Math.PI;
+        el("ellipse", { class: "link", cx: p.x, cy: p.y, rx, ry: i % 2 ? ryB : ryA,
+          transform: `rotate(${ang} ${p.x} ${p.y})` }, parent);
+      }
+      path.remove();
+    };
+    // Clip everything above the paper's top edge: the chain is cut cleanly where it passes
+    // over the edge, so it reads as continuing down the back of the letter.
+    const defs = el("defs", {}, chainLayer);
+    const cp = el("clipPath", { id: "paperEdge" }, defs);
+    el("rect", { x: -50, y: 0, width: W + 100, height: by + 200 }, cp);
+    const target = el("g", { "clip-path": "url(#paperEdge)" }, chainLayer);
+    [14, W - 14].forEach((x0) => {
+      const y0 = -3, dx = bx - x0;      // starts just past the edge, so the first link is cut by it
+      linksInto(target, `M${x0} ${y0} C${x0 + 0.15 * dx} ${y0 + 0.45 * by} ${bx - 0.25 * dx} ${by * 0.75} ${bx} ${by}`);
+    });
+  }
+  window.addEventListener("resize", () => { clearTimeout(drawChain.t); drawChain.t = setTimeout(drawChain, 120); });
+
+  // ---------- filigree sampaguita ----------
+  // Five broad petals, narrow at the centre and round at the tip, with small gaps between
+  // them; each has a wire rim, an inner rim and a spiral; a rosette of tiny loops and a bead.
+  const flower = document.getElementById("flower");
+  const C = { x: 150, y: 187.5 };                 // top petal tip meets the jump ring
+  const PETAL = "M-3.6 -6 C-12.6 -9 -15.2 -15 -14.6 -22.6 A14.6 14.6 0 1 1 14.6 -22.6 C15.2 -15 12.6 -9 3.6 -6 Z";
+  const spiral = (cx, cy, rMax, turns) => {
+    let d = "";
+    for (let i = 0, N = 110; i <= N; i++) {
+      const t = i / N, a = -Math.PI / 2 + t * turns * Math.PI * 2, r = 1 + rMax * t;
+      d += (i ? " L" : "M") + (cx + r * Math.cos(a)).toFixed(2) + " " + (cy + r * Math.sin(a)).toFixed(2);
+    }
+    return d;
+  };
+  for (let k = 0; k < 5; k++) {
+    const g = el("g", { transform: `translate(${C.x} ${C.y}) rotate(${k * 72})` }, flower);
+    el("path", { class: "rim", d: PETAL }, g);
+    el("path", { class: "rim-in", d: PETAL, transform: "translate(0 -21.5) scale(.8) translate(0 21.5)" }, g);
+    el("path", { class: "filigree", d: spiral(0, -23, 10.5, 6.5) }, g);
+  }
+  const center = el("g", { transform: `translate(${C.x} ${C.y})` }, flower);
+  for (let k = 0; k < 14; k++)          // outer ring of twisted wire loops
+    el("ellipse", { class: "rosette", cx: 0, cy: -9.2, rx: 2.1, ry: 4.4, transform: `rotate(${k * 360 / 14 + 6})` }, center);
+  for (let k = 0; k < 10; k++)          // inner ring
+    el("ellipse", { class: "rosette", cx: 0, cy: -6.4, rx: 1.5, ry: 2.6, transform: `rotate(${k * 36})` }, center);
+  el("circle", { class: "bead", r: 5.4 }, center);
+
+  // ---------- decrypt ----------
+  const sealed = JSON.parse(document.getElementById("sealed").textContent);
+  const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function unseal(date) {
+    const enc = new TextEncoder();
+    const base = await crypto.subtle.importKey("raw", enc.encode(date), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: bytes(sealed.salt), iterations: sealed.iter, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(sealed.iv) }, key, bytes(sealed.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  }
+
+  function renderLetter({ letter, signature }) {
+    const box = document.getElementById("letter");
+    const paras = letter.split(/\n\s*\n/);
+    paras.forEach((para, i) => {
+      const p = document.createElement("p");
+      para.split("\n").forEach((line, j) => {
+        if (j) p.appendChild(document.createElement("br"));
+        p.appendChild(document.createTextNode(line));
+      });
+      p.style.animationDelay = `${1500 + i * 450}ms`;
+      box.appendChild(p);
+    });
+    const sig = document.createElement("p");
+    sig.className = "signature";
+    sig.textContent = `— ${signature}`;
+    sig.style.animationDelay = `${1500 + paras.length * 450 + 300}ms`;
+    box.appendChild(sig);
+  }
+
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lock = document.getElementById("lock");
+  const form = document.getElementById("unlock");
+  const input = document.getElementById("date");
+  const btn = document.getElementById("open");
+  const error = document.getElementById("error");
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!input.value) return;
+    btn.disabled = true; btn.textContent = "Opening…"; error.textContent = "";
+    try {
+      const data = await unseal(input.value);
+      renderLetter(data);
+      lock.classList.add("open");                       // seal fades, flap lifts, letter rises
+      setTimeout(() => lock.classList.add("gone"), reduce ? 0 : 1500);
+      setTimeout(() => {
+        lock.hidden = true;
+        document.getElementById("letter").hidden = false;
+        drawChain();
+      }, reduce ? 0 : 2000);
+    } catch {
+      btn.disabled = false; btn.textContent = "Open";
+      error.textContent = "Not quite. Try again.";
+      input.classList.remove("shake"); void input.offsetWidth; input.classList.add("shake");
+    }
+  });
+})();
+</script>
+</body>
+</html>
