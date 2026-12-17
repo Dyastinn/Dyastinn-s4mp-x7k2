@@ -304,10 +304,8 @@
     el("path", { class: "filigree", d: spiral(0, -23, 10.5, 6.5) }, g);
   }
   const center = el("g", { transform: `translate(${C.x} ${C.y})` }, flower);
-  for (let k = 0; k < 14; k++)          // outer ring of twisted wire loops
-    el("ellipse", { class: "rosette", cx: 0, cy: -9.2, rx: 2.1, ry: 4.4, transform: `rotate(${k * 360 / 14 + 6})` }, center);
-  for (let k = 0; k < 10; k++)          // inner ring
-    el("ellipse", { class: "rosette", cx: 0, cy: -6.4, rx: 1.5, ry: 2.6, transform: `rotate(${k * 36})` }, center);
+  for (let k = 0; k < 8; k++)           // a few soft, rounded wire loops around the bead
+    el("ellipse", { class: "rosette", cx: 0, cy: -7.6, rx: 2.9, ry: 3.6, transform: `rotate(${k * 45 + 22.5})` }, center);
   el("circle", { class: "bead", r: 5.4 }, center);
 
   // ---------- decrypt ----------
