@@ -330,6 +330,20 @@
         a[0] += dx * f * wa; a[1] += dy * f * wa;
         b[0] -= dx * f * wb; b[1] -= dy * f * wb;
       }
+      keepInside();
+    }
+  }
+  // the letter's edges act as walls: upside down, the chain piles against the top edge instead of
+  // vanishing behind it. (The pendant is kept in by limiting how far it can turn; see limitTurn.)
+  let bounds = { W: 0, H: 0 };
+  function keepInside() {
+    const P = rope.pts, inv = rope.inv, { W, H } = bounds;
+    if (!W) return;
+    for (let i = 0; i < P.length; i++) {
+      if (!inv[i]) continue;
+      const p = P[i];
+      p[0] = Math.min(W - 3, Math.max(3, p[0]));
+      p[1] = Math.min(H, Math.max(2, p[1]));
     }
   }
   function seed(from) { rope.pts = from.map(p => p.slice()); rope.prev = from.map(p => p.slice()); }
@@ -412,7 +426,9 @@
     const cp = el("clipPath", { id: "paperEdge" }, defs);
     el("rect", { x: -200, y: 0, width: W + 400, height: 4000 }, cp);
     target = el("g", { "clip-path": "url(#paperEdge)" }, chainLayer);
+    bounds = { W: 0, H: 0 };                              // no walls while calibrating the rest shape
     buildRope(W, bx, by);
+    bounds = { W, H: card.clientHeight - 10 };
     renderChain();
     if (typeof onChainRebuilt === "function") onChainRebuilt();
   }
@@ -554,6 +570,26 @@
     grav[0] += (gx - grav[0]) * 0.35; grav[1] += (gy - grav[1]) * 0.35;
   }
 
+  // the flower (centre 63.5 units below the pivot, radius 40) may not turn past the letter's edges:
+  // it leans against the top or side and stops there, like a real pendant resting on the edge
+  function limitTurn() {
+    const k = rope.k, B = rope.pts[N], Lc = 63.5 * k, rf = 40 * k + 2, W = bounds.W;
+    if (!W) return;
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    const nearest = (cands) => cands.reduce((best, c) => Math.abs(wrap(c - theta)) < Math.abs(wrap(best - theta)) ? c : best);
+    let hit = false;
+    for (let pass = 0; pass < 3; pass++) {
+      // centre = B + Lc·(−sinθ, cosθ)
+      const cmin = Math.max(-1, (rf - B[1]) / Lc);                      // top edge: cosθ ≥ cmin
+      if (cmin > -1 && Math.cos(theta) < cmin) { const a = Math.acos(Math.min(1, cmin)); theta = nearest([a, -a]); hit = true; }
+      const smax = (B[0] - rf) / Lc, smin = (B[0] + rf - W) / Lc;          // side edges: smin ≤ sinθ ≤ smax
+      if (smax < 1 && Math.sin(theta) > smax) { const a = Math.asin(Math.max(-1, smax)); theta = nearest([a, Math.PI - a]); hit = true; }
+      if (smin > -1 && Math.sin(theta) < smin) { const a = Math.asin(Math.min(1, smin)); theta = nearest([a, Math.PI - a]); hit = true; }
+    }
+    theta = wrap(theta);
+    if (hit) omega *= -0.25;                                             // a soft knock against the edge
+  }
+
   function placePendant() {
     const k = rope.k, B = rope.pts[N];
     const ox = (B[0] - rope.B0[0]) / k, oy = (B[1] - rope.B0[1]) / k;
@@ -584,6 +620,7 @@
       let d = theta - eq; d = Math.atan2(Math.sin(d), Math.cos(d));
       omega += (-(em / Lp) * Math.sin(d) - (settling ? 6 : 1.4) * omega) * DT;
       theta += omega * DT;
+      limitTurn();
     }
     renderChain(); placePendant();
     if (settling) {
