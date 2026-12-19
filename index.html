@@ -81,17 +81,27 @@
   @keyframes sway { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
 
   /* touching the pendant: a damped swing, then back to the slow sway */
-  #necklace { pointer-events: none; }                  /* only the pendant itself is touchable */
-  .pendant, .pendant * { pointer-events: all; }
-  .pendant { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .pendant.swing { animation: swing 1.9s ease-in-out, sway 7s ease-in-out 1.9s infinite alternate; }
+  #necklace { pointer-events: none; }
+  .pendant-hit {                                       /* real button over the flower: reliable on every phone */
+    position: absolute;
+    left: 50%; top: calc(var(--nw) * 0.5);
+    width: calc(var(--nw) * 0.6); height: calc(var(--nw) * 0.66);
+    transform: translateX(-50%);
+    padding: 0; border: 0; border-radius: 50%;
+    background: transparent; appearance: none; -webkit-appearance: none;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    z-index: 4;
+  }
+  .pendant-hit:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
+  .swinger { transform-box: view-box; transform-origin: 150px 128px; }
+  .swinger.swing { animation: swing 1.9s ease-in-out; }
   @keyframes swing {
     0%   { transform: rotate(0deg); }
     14%  { transform: rotate(-15deg); }
     34%  { transform: rotate(11deg); }
     54%  { transform: rotate(-7deg); }
     74%  { transform: rotate(3.5deg); }
-    100% { transform: rotate(-1.5deg); }
+    100% { transform: rotate(0deg); }
   }
 
 
@@ -215,8 +225,14 @@
   }
   .tip.show .bubble { opacity: 1; visibility: visible; transform: translateX(calc(-50% + var(--sx, 0px))) translateY(0); }
 
+  @keyframes swing-soft {
+    0% { transform: rotate(0deg); } 25% { transform: rotate(-5deg); }
+    60% { transform: rotate(3deg); } 100% { transform: rotate(0deg); }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
+    /* she asked for this one by touching it, so give a small swing even with Reduce Motion on */
+    .swinger.swing { animation: swing-soft 1.2s ease-in-out !important; }
     .card p, #necklace, #chainLayer { opacity: 1; }
     #necklace { transform: translateX(-50%); }
     #chainLayer { transform: none; }
@@ -265,10 +281,12 @@
     </radialGradient>
   </defs>
   <g class="pendant">
+    <g class="swinger">
     <!-- tapered bail and jump ring, as in the photo -->
     <path class="metal" d="M144.5 124 h11 l-2 17.5 q-3.5 2 -7 0 z"/>
     <circle class="link" cx="150" cy="146.4" r="4.4" style="stroke-width:1.7"/>
     <g id="flower"></g>
+    </g>
   </g>
 </svg>
 </main>
@@ -437,10 +455,15 @@
   }
 
   // ---------- pendant: touching it makes it swing ----------
-  const pendant = document.querySelector(".pendant");
-  pendant.addEventListener("pointerdown", () => {
-    pendant.classList.remove("swing"); void pendant.getBoundingClientRect(); pendant.classList.add("swing");
-  });
+  const swinger = document.querySelector(".swinger");
+  function addPendantButton() {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "pendant-hit"; btn.setAttribute("aria-label", "Touch the necklace");
+    btn.addEventListener("click", () => {
+      swinger.classList.remove("swing"); void swinger.getBoundingClientRect(); swinger.classList.add("swing");
+    });
+    document.getElementById("letter").appendChild(btn);
+  }
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const lock = document.getElementById("lock");
@@ -462,6 +485,7 @@
         lock.hidden = true;
         document.getElementById("letter").hidden = false;
         drawChain();
+        addPendantButton();
       }, reduce ? 0 : 2000);
     } catch {
       btn.disabled = false; btn.textContent = "Open";
