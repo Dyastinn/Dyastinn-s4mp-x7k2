@@ -337,7 +337,7 @@
   function buildRope(W, bx, by) {
     // sample the old bezier drape so the rest shape matches what she saw before
     const side = (x0) => {
-      const y0 = -3, dx = bx - x0;
+      const y0 = 0.5, dx = bx - x0;                 // ends pinned right on the letter's top edge
       const path = el("path", { d: `M${x0} ${y0} C${x0 + 0.15 * dx} ${y0 + 0.45 * by} ${bx - 0.25 * dx} ${by * 0.75} ${bx} ${by}` }, chainLayer);
       const len = path.getTotalLength(), out = [];
       for (let i = 0; i <= N; i++) { const p = path.getPointAtLength(len * i / N); out.push([p.x, p.y]); }
@@ -406,14 +406,14 @@
     chainLayer.innerHTML = ""; linkEls = [];
     rope.k = necklaceSvg.getBoundingClientRect().width / 180;      // pendant svg units -> px
     const bx = W / 2, by = (124 - 26 + 14) * rope.k + 1;      // 14 = the longer chain                 // top of the bail
-    // Clip everything above the paper's top edge: the chain is cut cleanly where it passes
-    // over the edge, so it reads as continuing down the back of the letter.
-    const defs = el("defs", {}, chainLayer);
-    const cp = el("clipPath", { id: "paperEdge" }, defs);
-    el("rect", { x: -200, y: 0, width: W + 400, height: 4000 }, cp);
-    // above the edge, the chain is hidden only near the corners where it slips behind the letter;
-    // anywhere else it can swing out over the page, just like the pendant
-    el("rect", { x: 34, y: -4000, width: Math.max(0, W - 68), height: 4000 }, cp);
+    // The chain may swing anywhere, even past the letter's edge, like the pendant.
+    // only a tiny 4px notch right at each pin is cut, so the chain looks like it slips behind the edge
+    const defs = el("defs", {}, chainLayer), cp = el("clipPath", { id: "paperEdge" }, defs);
+    const pinL = 14, pinR = W - 14, notch = 9;
+    [[-4000, pinL - notch], [pinL + notch, pinR - notch], [pinR + notch, W + 4000]].forEach(([x0, x1]) =>
+      el("rect", { x: x0, y: -4000, width: x1 - x0, height: 8000 }, cp));
+    el("rect", { x: -4000, y: 0, width: W + 8000, height: 4000 }, cp);
+    el("rect", { x: -4000, y: -4000, width: W + 8000, height: 3996 }, cp);
     target = el("g", { "clip-path": "url(#paperEdge)" }, chainLayer);
     buildRope(W, bx, by);
     renderChain();
