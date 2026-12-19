@@ -94,7 +94,8 @@
     z-index: 4;
   }
   .pendant-hit:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
-  .swinger { transform-box: view-box; transform-origin: 150px 128px; }
+  .swinger { transform-box: view-box; transform-origin: 150px 124.8px; }
+  .pendant.free { animation: none; transform: none; }
 
 
   /* ---------- lock: closed envelope ---------- */
@@ -266,6 +267,7 @@
       <stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#c8cad1"/><stop offset="1" stop-color="#7f828c"/>
     </radialGradient>
   </defs>
+  <g id="mover">
   <g class="pendant">
     <g class="swinger">
     <!-- tapered bail and jump ring, as in the photo -->
@@ -273,6 +275,7 @@
     <circle class="link" cx="150" cy="146.4" r="4.4" style="stroke-width:1.7"/>
     <g id="flower"></g>
     </g>
+  </g>
   </g>
 </svg>
 </main>
@@ -302,34 +305,116 @@
   const card = document.getElementById("letter");
   const necklaceSvg = document.getElementById("necklace");
   const chainLayer = document.getElementById("chainLayer");
+  // ---------- the chain: a simulated rope (Verlet), pinned where it goes behind the letter ----------
+  // At rest it hangs in the same drape as before. Once freed, phone tilt and shakes move it.
+  const N = 18;                                  // segments per side; bail point is shared in the middle
+  const DT = 1 / 120, ITER = 14, G = 4200;       // px/s² at 1 g
+  const rope = { pts: null, prev: null, inv: null, seg: 0, rest: null, A: null, C: null, B0: null, k: 1 };
+  let linkEls = [], target = null;
+
+  function step(gx, gy, damp) {
+    const P = rope.pts, Q = rope.prev, inv = rope.inv;
+    for (let i = 0; i < P.length; i++) {
+      if (!inv[i]) continue;
+      const x = P[i][0], y = P[i][1];
+      P[i][0] += (x - Q[i][0]) * damp + gx * DT * DT;
+      P[i][1] += (y - Q[i][1]) * damp + gy * DT * DT;
+      Q[i][0] = x; Q[i][1] = y;
+    }
+    for (let it = 0; it < ITER; it++) {
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = P[i], b = P[i + 1], wa = inv[i], wb = inv[i + 1], w = wa + wb;
+        if (!w) continue;
+        const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1e-6;
+        const f = (d - rope.seg) / d / w;
+        a[0] += dx * f * wa; a[1] += dy * f * wa;
+        b[0] -= dx * f * wb; b[1] -= dy * f * wb;
+      }
+    }
+  }
+  function seed(from) { rope.pts = from.map(p => p.slice()); rope.prev = from.map(p => p.slice()); }
+
+  function buildRope(W, bx, by) {
+    // sample the old bezier drape so the rest shape matches what she saw before
+    const side = (x0) => {
+      const y0 = -3, dx = bx - x0;
+      const path = el("path", { d: `M${x0} ${y0} C${x0 + 0.15 * dx} ${y0 + 0.45 * by} ${bx - 0.25 * dx} ${by * 0.75} ${bx} ${by}` }, chainLayer);
+      const len = path.getTotalLength(), out = [];
+      for (let i = 0; i <= N; i++) { const p = path.getPointAtLength(len * i / N); out.push([p.x, p.y]); }
+      path.remove();
+      return { out, len };
+    };
+    const L = side(14), R = side(W - 14);
+    const init = [...L.out, ...R.out.slice(0, N).reverse()];        // left anchor … bail … right anchor
+    rope.A = init[0].slice(); rope.C = init[2 * N].slice();
+    // the pendant is heavy (like the real one), so it pulls the chain into a soft V.
+    // Shorten the chain just enough that the bail rests exactly where it was drawn before.
+    const MB = 30, full = (L.len + R.len) / (2 * N);
+    rope.inv = init.map((_, i) => (i === 0 || i === 2 * N) ? 0 : i === N ? 1 / MB : 1);
+    const settle = (f) => {
+      rope.seg = full * f; seed(init);
+      for (let n = 0; n < 900; n++) step(0, G, 0.9);
+      return rope.pts[N][1];
+    };
+    let lo = 0.75, hi = 1.0;
+    for (let n = 0; n < 16; n++) { const m = (lo + hi) / 2; if (settle(m) < by) lo = m; else hi = m; }
+    settle((lo + hi) / 2);
+    rope.B0 = rope.pts[N].slice();                                   // pendant's resting spot
+    rope.rest = rope.pts.map(p => p.slice());
+  }
+
+  // draw links (alternating flat/edge-on ellipses) along a smooth line through the rope points
+  function renderChain() {
+    const P = rope.pts, k = rope.k;
+    const linkStep = 4.2 * k, rx = 2.6 * k, ryA = 1.35 * k, ryB = 0.55 * k;
+    let used = 0;
+    const along = (pts) => {
+      const dense = [];
+      for (let i = 0; i < pts.length - 1; i++) {                       // Catmull-Rom smoothing
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        for (let t = 0; t < 1; t += 0.25) {
+          const t2 = t * t, t3 = t2 * t;
+          dense.push([0, 1].map(c => 0.5 * ((2 * p1[c]) + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)));
+        }
+      }
+      dense.push(pts[pts.length - 1]);
+      let s = 0, next = 0, idx = 0;
+      for (let i = 0; i < dense.length - 1; i++) {
+        const a = dense[i], b = dense[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        while (next <= s + d) {
+          const t = d ? (next - s) / d : 0, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
+          const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+          let e = linkEls[used];
+          if (!e) { e = el("ellipse", { class: "link" }, target); linkEls.push(e); }
+          e.setAttribute("cx", x.toFixed(2)); e.setAttribute("cy", y.toFixed(2));
+          e.setAttribute("rx", rx); e.setAttribute("ry", idx % 2 ? ryB : ryA);
+          e.setAttribute("transform", `rotate(${ang.toFixed(1)} ${x.toFixed(2)} ${y.toFixed(2)})`);
+          e.style.display = "";
+          used++; idx++; next += linkStep;
+        }
+        s += d;
+      }
+    };
+    along(P.slice(0, N + 1));
+    along(P.slice(N).reverse());
+    for (let i = used; i < linkEls.length; i++) linkEls[i].style.display = "none";
+  }
+
   function drawChain() {
     const W = card.clientWidth;
     if (!W) return;
-    chainLayer.innerHTML = "";
-    const k = necklaceSvg.getBoundingClientRect().width / 180;   // pendant svg units -> px
-    const bx = W / 2, by = (124 - 26) * k + 1;                  // top of the bail
-    const linkStep = 4.2 * k, rx = 2.6 * k, ryA = 1.35 * k, ryB = 0.55 * k;
-    const linksInto = (parent, d) => {
-      const path = el("path", { d, fill: "none" }, parent);
-      const len = path.getTotalLength();
-      for (let i = 0, s = 0; s <= len; i++, s += linkStep) {
-        const p = path.getPointAtLength(s), q = path.getPointAtLength(Math.min(len, s + 0.5)), r = path.getPointAtLength(Math.max(0, s - 0.5));
-        const ang = Math.atan2(q.y - r.y, q.x - r.x) * 180 / Math.PI;
-        el("ellipse", { class: "link", cx: p.x, cy: p.y, rx, ry: i % 2 ? ryB : ryA,
-          transform: `rotate(${ang} ${p.x} ${p.y})` }, parent);
-      }
-      path.remove();
-    };
+    chainLayer.innerHTML = ""; linkEls = [];
+    rope.k = necklaceSvg.getBoundingClientRect().width / 180;      // pendant svg units -> px
+    const bx = W / 2, by = (124 - 26) * rope.k + 1;                 // top of the bail
     // Clip everything above the paper's top edge: the chain is cut cleanly where it passes
     // over the edge, so it reads as continuing down the back of the letter.
     const defs = el("defs", {}, chainLayer);
     const cp = el("clipPath", { id: "paperEdge" }, defs);
-    el("rect", { x: -50, y: 0, width: W + 100, height: by + 200 }, cp);
-    const target = el("g", { "clip-path": "url(#paperEdge)" }, chainLayer);
-    [14, W - 14].forEach((x0) => {
-      const y0 = -3, dx = bx - x0;      // starts just past the edge, so the first link is cut by it
-      linksInto(target, `M${x0} ${y0} C${x0 + 0.15 * dx} ${y0 + 0.45 * by} ${bx - 0.25 * dx} ${by * 0.75} ${bx} ${by}`);
-    });
+    el("rect", { x: -200, y: 0, width: W + 400, height: 4000 }, cp);
+    target = el("g", { "clip-path": "url(#paperEdge)" }, chainLayer);
+    buildRope(W, bx, by);
+    renderChain();
+    if (typeof onChainRebuilt === "function") onChainRebuilt();
   }
   window.addEventListener("resize", () => { clearTimeout(drawChain.t); drawChain.t = setTimeout(drawChain, 120); });
 
@@ -442,18 +527,98 @@
     box.appendChild(sig);
   }
 
-  // ---------- pendant: touching it makes it swing (only after she presses the word "sampaguita") ----------
-  const swinger = document.querySelector(".swinger");
-  let pendantBtn = null, pendantUnlocked = false, swingAnim = null;
-  const SWING = [-15, 11, -7, 3.5, -1.5, 0], SOFT = [-5, 3, 0];     // degrees; soft one is for Reduce Motion
-  function swingPendant() {
-    const soft = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const angles = soft ? SOFT : SWING;
-    if (swingAnim) swingAnim.cancel();                                // restart cleanly on every touch
-    swingAnim = swinger.animate(
-      [{ transform: "rotate(0deg)" }, ...angles.map(a => ({ transform: `rotate(${a}deg)` }))],
-      { duration: soft ? 1200 : 1900, easing: "ease-in-out" });
+  // ---------- pendant: touching it frees the necklace (only after she presses the word "sampaguita") ----------
+  // Free: chain and pendant follow the phone's tilt and shakes. Touch again: it settles back to rest.
+  const swinger = document.querySelector(".swinger"), pendantG = document.querySelector(".pendant"), mover = document.getElementById("mover");
+  let pendantBtn = null, pendantUnlocked = false;
+  let mode = "rest";                       // rest | free | settling
+  let theta = 0, omega = 0, raf = 0, last = 0, acc = 0, settleT = 0;
+  let grav = [0, G], sensed = false, slow = [0, 9.81];
+  const bHist = [];                        // recent bail positions, for its acceleration
+
+  function onMotion(e) {
+    const a = e.accelerationIncludingGravity;
+    if (!a || a.x == null) return;
+    sensed = true;
+    // device axes: x right, y up. At rest the reading points up, so real "down" on screen is (-x, +y).
+    let dx = -a.x, dy = a.y;
+    const ang = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180;
+    const sx = dx * Math.cos(ang) + dy * Math.sin(ang), sy = -dx * Math.sin(ang) + dy * Math.cos(ang);
+    // slow average = which way is "down" on the screen; the quick difference = her shakes
+    slow[0] += (sx - slow[0]) * 0.06; slow[1] += (sy - slow[1]) * 0.06;
+    const sm = Math.hypot(slow[0], slow[1]);
+    const dirx = sm > 0.8 ? slow[0] / sm : 0, diry = sm > 0.8 ? slow[1] / sm : 1;   // phone flat: just hang down
+    let gx = dirx * G + (sx - slow[0]) / 9.81 * G, gy = diry * G + (sy - slow[1]) / 9.81 * G;
+    const m = Math.hypot(gx, gy), cap = 2.5 * G;
+    if (m > cap) { gx *= cap / m; gy *= cap / m; }
+    grav[0] += (gx - grav[0]) * 0.35; grav[1] += (gy - grav[1]) * 0.35;
   }
+
+  function placePendant() {
+    const k = rope.k, B = rope.pts[N];
+    const ox = (B[0] - rope.B0[0]) / k, oy = (B[1] - rope.B0[1]) / k;
+    mover.setAttribute("transform", `translate(${ox.toFixed(2)} ${oy.toFixed(2)})`);
+    swinger.style.transform = `rotate(${(theta * 180 / Math.PI).toFixed(2)}deg)`;
+    if (pendantBtn) pendantBtn.style.transform = `translate(calc(-50% + ${(ox * k).toFixed(1)}px), ${(oy * k).toFixed(1)}px)`;
+  }
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+    acc += dt;
+    const settling = mode === "settling";
+    const g = settling ? [0, G] : grav;
+    const Lp = 62 * rope.k;                                   // bail top → middle of the flower
+    while (acc >= DT) {
+      acc -= DT;
+      step(g[0], g[1], settling ? 0.965 : 0.992);
+      const B = rope.pts[N];
+      bHist.push([B[0], B[1]]); if (bHist.length > 3) bHist.shift();
+      let ax = 0, ay = 0;
+      if (bHist.length === 3) {
+        ax = (bHist[2][0] - 2 * bHist[1][0] + bHist[0][0]) / (DT * DT);
+        ay = (bHist[2][1] - 2 * bHist[1][1] + bHist[0][1]) / (DT * DT);
+      }
+      // pendulum hanging from the bail: effective gravity = gravity − the bail's own acceleration
+      const ex = g[0] - ax, ey = g[1] - ay, em = Math.hypot(ex, ey);
+      const eq = Math.atan2(-ex, ey);                         // angle at which it would hang still
+      let d = theta - eq; d = Math.atan2(Math.sin(d), Math.cos(d));
+      omega += (-(em / Lp) * Math.sin(d) - (settling ? 6 : 1.4) * omega) * DT;
+      theta += omega * DT;
+    }
+    renderChain(); placePendant();
+    if (settling) {
+      settleT += dt;
+      const B = rope.pts[N];
+      const still = Math.abs(theta) < 0.004 && Math.abs(omega) < 0.02 && Math.hypot(B[0] - rope.B0[0], B[1] - rope.B0[1]) < 0.6;
+      if (still || settleT > 4) { toRest(); return; }
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  function toRest() {
+    cancelAnimationFrame(raf); raf = 0; mode = "rest";
+    window.removeEventListener("devicemotion", onMotion);
+    seed(rope.rest); theta = 0; omega = 0; bHist.length = 0;
+    renderChain(); placePendant();
+    pendantG.classList.remove("free");                        // back to the slow, gentle sway
+  }
+
+  function freeNecklace() {
+    mode = "free"; sensed = false; grav = [0, G]; slow = [0, 9.81];
+    pendantG.classList.add("free");
+    window.addEventListener("devicemotion", onMotion);
+    omega = 2.2;                                               // a small nudge so it visibly comes alive
+    last = 0; acc = 0;
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+
+  function togglePendant() {
+    if (mode === "free") { mode = "settling"; settleT = 0; window.removeEventListener("devicemotion", onMotion); }
+    else freeNecklace();                                       // from rest, or tapped again while settling
+  }
+  // if the page is resized while free, the rope is rebuilt at rest; keep it going
+  function onChainRebuilt() { theta = 0; omega = 0; bHist.length = 0; if (mode !== "rest") { if (mode === "settling") toRest(); } else placePendant(); }
+
   function unlockPendant() { pendantUnlocked = true; if (pendantBtn) pendantBtn.setAttribute("aria-disabled", "false"); }
   function addPendantButton() {
     // a plain div, not a <button>: phone browsers paint their own look on buttons (that was the solid oval)
@@ -461,7 +626,7 @@
     pendantBtn.className = "pendant-hit"; pendantBtn.tabIndex = 0;
     pendantBtn.setAttribute("role", "button"); pendantBtn.setAttribute("aria-label", "Touch the necklace");
     pendantBtn.setAttribute("aria-disabled", String(!pendantUnlocked));
-    pendantBtn.addEventListener("click", () => { if (pendantUnlocked) swingPendant(); });
+    pendantBtn.addEventListener("click", () => { if (pendantUnlocked) togglePendant(); });
     pendantBtn.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pendantBtn.click(); } });
     document.getElementById("letter").appendChild(pendantBtn);
   }
