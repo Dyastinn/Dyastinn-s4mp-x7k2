@@ -92,17 +92,9 @@
     cursor: pointer; -webkit-tap-highlight-color: transparent;
     z-index: 4;
   }
+  .pendant-hit:disabled { pointer-events: none; }   /* inert until she presses the word "sampaguita" */
   .pendant-hit:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
   .swinger { transform-box: view-box; transform-origin: 150px 128px; }
-  .swinger.swing { animation: swing 1.9s ease-in-out; }
-  @keyframes swing {
-    0%   { transform: rotate(0deg); }
-    14%  { transform: rotate(-15deg); }
-    34%  { transform: rotate(11deg); }
-    54%  { transform: rotate(-7deg); }
-    74%  { transform: rotate(3.5deg); }
-    100% { transform: rotate(0deg); }
-  }
 
 
   /* ---------- lock: closed envelope ---------- */
@@ -225,14 +217,8 @@
   }
   .tip.show .bubble { opacity: 1; visibility: visible; transform: translateX(calc(-50% + var(--sx, 0px))) translateY(0); }
 
-  @keyframes swing-soft {
-    0% { transform: rotate(0deg); } 25% { transform: rotate(-5deg); }
-    60% { transform: rotate(3deg); } 100% { transform: rotate(0deg); }
-  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
-    /* she asked for this one by touching it, so give a small swing even with Reduce Motion on */
-    .swinger.swing { animation: swing-soft 1.2s ease-in-out !important; }
     .card p, #necklace, #chainLayer { opacity: 1; }
     #necklace { transform: translateX(-50%); }
     #chainLayer { transform: none; }
@@ -430,7 +416,9 @@
     span.addEventListener("focus", show);
     span.addEventListener("blur", hide);
     // A tap (or Enter/Space via focus) shows the note; tapping anywhere else hides it.
-    span.addEventListener("click", (e) => { e.stopPropagation(); show(); });
+    const unlocks = text.trim().toLowerCase() === "sampaguita";
+    span.addEventListener("click", (e) => { e.stopPropagation(); show(); if (unlocks) unlockPendant(); });
+    span.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); span.click(); } });
     document.addEventListener("click", hide);
     return span;
   }
@@ -454,15 +442,28 @@
     box.appendChild(sig);
   }
 
-  // ---------- pendant: touching it makes it swing ----------
+  // ---------- pendant: touching it makes it swing (only after she presses the word "sampaguita") ----------
   const swinger = document.querySelector(".swinger");
+  let pendantBtn = null, pendantUnlocked = false, swingAnim = null;
+  const SWING = [-15, 11, -7, 3.5, -1.5, 0], SOFT = [-5, 3, 0];     // degrees; soft one is for Reduce Motion
+  function swingPendant() {
+    const soft = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const angles = soft ? SOFT : SWING;
+    if (swingAnim) swingAnim.cancel();                                // restart cleanly on every touch
+    swingAnim = swinger.animate(
+      [{ transform: "rotate(0deg)" }, ...angles.map(a => ({ transform: `rotate(${a}deg)` }))],
+      { duration: soft ? 1200 : 1900, easing: "ease-in-out" });
+  }
+  function unlockPendant() {
+    pendantUnlocked = true;
+    if (pendantBtn) pendantBtn.disabled = false;
+  }
   function addPendantButton() {
-    const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "pendant-hit"; btn.setAttribute("aria-label", "Touch the necklace");
-    btn.addEventListener("click", () => {
-      swinger.classList.remove("swing"); void swinger.getBoundingClientRect(); swinger.classList.add("swing");
-    });
-    document.getElementById("letter").appendChild(btn);
+    pendantBtn = document.createElement("button");
+    pendantBtn.type = "button"; pendantBtn.className = "pendant-hit"; pendantBtn.setAttribute("aria-label", "Touch the necklace");
+    pendantBtn.disabled = !pendantUnlocked;
+    pendantBtn.addEventListener("click", swingPendant);
+    document.getElementById("letter").appendChild(pendantBtn);
   }
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
