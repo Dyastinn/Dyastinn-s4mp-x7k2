@@ -80,6 +80,21 @@
   }
   @keyframes sway { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
 
+  /* touching the pendant: a damped swing, then back to the slow sway */
+  #necklace { pointer-events: none; }                  /* only the pendant itself is touchable */
+  .pendant, .pendant * { pointer-events: all; }
+  .pendant { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .pendant.swing { animation: swing 1.9s ease-in-out, sway 7s ease-in-out 1.9s infinite alternate; }
+  @keyframes swing {
+    0%   { transform: rotate(0deg); }
+    14%  { transform: rotate(-15deg); }
+    34%  { transform: rotate(11deg); }
+    54%  { transform: rotate(-7deg); }
+    74%  { transform: rotate(3.5deg); }
+    100% { transform: rotate(-1.5deg); }
+  }
+
+
   /* ---------- lock: closed envelope ---------- */
   #lock { width: 100%; max-width: 460px; text-align: center; transition: opacity .5s ease; }
   #lock.gone { opacity: 0; }
@@ -169,6 +184,37 @@
   .card .signature { text-align: right; font-style: italic; font-size: 1.3em; color: var(--rose-dark); margin: 1.4em 0 0; }
   @keyframes fadein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
+
+  /* ---------- hoverable note ---------- */
+  .tip {
+    position: relative;
+    border-bottom: 1.5px dotted var(--rose);
+    cursor: help;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tip:focus-visible { outline: 2px solid var(--rose); outline-offset: 3px; border-radius: 3px; }
+  .tip .bubble {
+    position: absolute;
+    left: 50%; bottom: calc(100% + 10px);
+    transform: translateX(calc(-50% + var(--sx, 0px))) translateY(4px);
+    width: max-content; max-width: min(250px, 72vw);
+    padding: 9px 14px;
+    background: var(--rose-dark); color: #fff;
+    font-size: .88em; font-style: italic; line-height: 1.35; text-align: center;
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(120, 30, 60, .28);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease, visibility .2s;
+    z-index: 5;
+  }
+  .tip .bubble::after {                 /* little pointer, stays under the text */
+    content: ""; position: absolute; top: 100%;
+    left: calc(50% - var(--sx, 0px)); margin-left: -6px;
+    border: 6px solid transparent; border-top-color: var(--rose-dark);
+  }
+  .tip.show .bubble { opacity: 1; visibility: visible; transform: translateX(calc(-50% + var(--sx, 0px))) translateY(0); }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .card p, #necklace, #chainLayer { opacity: 1; }
@@ -232,9 +278,9 @@
 {
   "v": 1,
   "iter": 600000,
-  "salt": "TwZfFm0u0mDGBVbkbFfS1A==",
-  "iv": "vk8jhGkdH2OT+mYl",
-  "ct": "H+SR6hdHa93rWeCPLUGdxqn6Ds5AV37BP/54ZddtuAsraKG4YvdI6/ZltOsjx9B5L4kG+gOdHidapR1xsjYLVL0qwZ1mYl/eLG2ikVxPXuq1THKZEmOjdh5nfiHA7j1HnBf7/BViuyleuQeb/kE50lzx+OG7nG7LTsn8gBwTb+Q54YGCZWdOPJF5DrJ2KpFuWgR75bwkM//DnVm5i2biHyUFTj9F/PkKy2Z9/JFo+NF9K5VXwAPzgQDGG+a/3slU50H4eUq3Xez2QrzdyNIPRhE1/TRcpKVOZWOXMs33QLBV7oAt+/K8j7AWeVLVabA6e/HODnnbZdQCSJd0tyu6V5Bz"
+  "salt": "Aii4/eMEkl6LBv/KuY4zxg==",
+  "iv": "CfNw/9y2WLFMWQm3",
+  "ct": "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"
 }
 </script>
 
@@ -321,6 +367,56 @@
     return JSON.parse(new TextDecoder().decode(pt));
   }
 
+  // Hoverable note: write [[visible text|hover text]] in the letter.
+  // Hover on desktop; tap on phones; also reachable with the keyboard.
+  const TIP = /\[\[(.+?)\|(.+?)\]\]/g;
+  let tipId = 0;
+  function addLine(parent, line) {
+    let last = 0, m;
+    TIP.lastIndex = 0;
+    while ((m = TIP.exec(line))) {
+      if (m.index > last) parent.appendChild(document.createTextNode(line.slice(last, m.index)));
+      parent.appendChild(makeTip(m[1], m[2]));
+      last = m.index + m[0].length;
+    }
+    if (last < line.length) parent.appendChild(document.createTextNode(line.slice(last)));
+  }
+  function makeTip(text, note) {
+    const id = `tip${++tipId}`;
+    const span = document.createElement("span");
+    span.className = "tip";
+    span.tabIndex = 0;
+    span.setAttribute("aria-describedby", id);
+    span.appendChild(document.createTextNode(text));
+    const bubble = document.createElement("span");
+    bubble.className = "bubble";
+    bubble.id = id;
+    bubble.setAttribute("role", "tooltip");
+    bubble.textContent = note;
+    span.appendChild(bubble);
+
+    const place = () => {                         // keep the bubble inside the letter
+      bubble.style.setProperty("--sx", "0px");
+      const b = bubble.getBoundingClientRect(), c = document.getElementById("letter").getBoundingClientRect();
+      const pad = 10;
+      let sx = 0;
+      if (b.left < c.left + pad) sx = c.left + pad - b.left;
+      else if (b.right > c.right - pad) sx = c.right - pad - b.right;
+      bubble.style.setProperty("--sx", `${sx}px`);
+    };
+    const show = () => { span.classList.add("show"); place(); };
+    const hide = () => span.classList.remove("show");
+    // Only a real mouse hovers; touch also sends hover-ish events after a tap, which would hide it again.
+    span.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") show(); });
+    span.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); });
+    span.addEventListener("focus", show);
+    span.addEventListener("blur", hide);
+    // A tap (or Enter/Space via focus) shows the note; tapping anywhere else hides it.
+    span.addEventListener("click", (e) => { e.stopPropagation(); show(); });
+    document.addEventListener("click", hide);
+    return span;
+  }
+
   function renderLetter({ letter, signature }) {
     const box = document.getElementById("letter");
     const paras = letter.split(/\n\s*\n/);
@@ -328,7 +424,7 @@
       const p = document.createElement("p");
       para.split("\n").forEach((line, j) => {
         if (j) p.appendChild(document.createElement("br"));
-        p.appendChild(document.createTextNode(line));
+        addLine(p, line);
       });
       p.style.animationDelay = `${1500 + i * 450}ms`;
       box.appendChild(p);
@@ -339,6 +435,12 @@
     sig.style.animationDelay = `${1500 + paras.length * 450 + 300}ms`;
     box.appendChild(sig);
   }
+
+  // ---------- pendant: touching it makes it swing ----------
+  const pendant = document.querySelector(".pendant");
+  pendant.addEventListener("pointerdown", () => {
+    pendant.classList.remove("swing"); void pendant.getBoundingClientRect(); pendant.classList.add("swing");
+  });
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const lock = document.getElementById("lock");
