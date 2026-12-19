@@ -88,11 +88,11 @@
     width: calc(var(--nw) * 0.6); height: calc(var(--nw) * 0.66);
     transform: translateX(-50%);
     padding: 0; border: 0; border-radius: 50%;
-    background: transparent; appearance: none; -webkit-appearance: none;
+    background: none !important; box-shadow: none; outline: none; color: transparent;
+    -webkit-user-select: none; user-select: none;
     cursor: pointer; -webkit-tap-highlight-color: transparent;
     z-index: 4;
   }
-  .pendant-hit:disabled { pointer-events: none; }   /* inert until she presses the word "sampaguita" */
   .pendant-hit:focus-visible { outline: 2px solid var(--rose); outline-offset: 2px; }
   .swinger { transform-box: view-box; transform-origin: 150px 128px; }
 
@@ -454,15 +454,15 @@
       [{ transform: "rotate(0deg)" }, ...angles.map(a => ({ transform: `rotate(${a}deg)` }))],
       { duration: soft ? 1200 : 1900, easing: "ease-in-out" });
   }
-  function unlockPendant() {
-    pendantUnlocked = true;
-    if (pendantBtn) pendantBtn.disabled = false;
-  }
+  function unlockPendant() { pendantUnlocked = true; if (pendantBtn) pendantBtn.setAttribute("aria-disabled", "false"); }
   function addPendantButton() {
-    pendantBtn = document.createElement("button");
-    pendantBtn.type = "button"; pendantBtn.className = "pendant-hit"; pendantBtn.setAttribute("aria-label", "Touch the necklace");
-    pendantBtn.disabled = !pendantUnlocked;
-    pendantBtn.addEventListener("click", swingPendant);
+    // a plain div, not a <button>: phone browsers paint their own look on buttons (that was the solid oval)
+    pendantBtn = document.createElement("div");
+    pendantBtn.className = "pendant-hit"; pendantBtn.tabIndex = 0;
+    pendantBtn.setAttribute("role", "button"); pendantBtn.setAttribute("aria-label", "Touch the necklace");
+    pendantBtn.setAttribute("aria-disabled", String(!pendantUnlocked));
+    pendantBtn.addEventListener("click", () => { if (pendantUnlocked) swingPendant(); });
+    pendantBtn.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pendantBtn.click(); } });
     document.getElementById("letter").appendChild(pendantBtn);
   }
 
